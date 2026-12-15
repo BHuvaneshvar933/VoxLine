@@ -1,4 +1,4 @@
-# VoxBridge — AI-Powered Video Translation & Subtitle Generation Platform
+# VoxLine — AI-Powered Video Translation & Subtitle Generation Platform
 
 VoxBridge is an asynchronous, event-driven video translation and subtitle generation platform built with **Java 17 + Spring Boot 3**, **React + TypeScript**, **PostgreSQL**, **Apache Kafka**, **MinIO / Oracle Cloud Object Storage**, **FFmpeg**, and **Groq AI APIs**.
 
