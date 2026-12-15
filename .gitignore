@@ -1,0 +1,33 @@
+# Compiled class files and build outputs
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary media processing artifacts
+tmp/
+*.wav
+*.mp4
+*.mkv
+*.mov
+*.srt
+*.vtt
