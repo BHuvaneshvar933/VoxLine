@@ -1,11 +1,21 @@
 import { type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Captions, LayoutDashboard, LogOut, Upload } from 'lucide-react';
+import { clsx } from 'clsx';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
+  const location = useLocation();
+
+  const navLinkClass = (path: string) =>
+    clsx(
+      'flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+      location.pathname === path
+        ? 'bg-primary/15 text-primary'
+        : 'text-slate-300 hover:bg-muted hover:text-foreground'
+    );
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -18,26 +28,20 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div>
               <span className="text-base font-semibold tracking-tight">VoxBridge</span>
               <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                v0.1
+                Phase 2
               </span>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex">
-            <Link
-              to="/dashboard"
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-muted"
-            >
+          <nav className="flex items-center gap-1">
+            <Link to="/dashboard" className={navLinkClass('/dashboard')}>
               <LayoutDashboard className="h-4 w-4" />
-              Dashboard
+              <span className="hidden sm:inline">Dashboard</span>
             </Link>
-            <span
-              title="Available in Phase 2"
-              className="flex cursor-not-allowed items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500"
-            >
+            <Link to="/upload" className={navLinkClass('/upload')}>
               <Upload className="h-4 w-4" />
-              Upload (Phase 2)
-            </span>
+              <span className="hidden sm:inline">New Upload</span>
+            </Link>
           </nav>
 
           <div className="flex items-center gap-3">

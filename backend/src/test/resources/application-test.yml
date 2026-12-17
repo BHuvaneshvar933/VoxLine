@@ -18,3 +18,5 @@ voxbridge:
       expiration-ms: 3600000
   cors:
     allowed-origins: http://localhost:5173
+  storage:
+    provider: local

@@ -1,0 +1,29 @@
+import { apiClient } from './client';
+import type { CreateJobPayload, JobProgressResponse, JobResponse } from '@/types/jobs';
+
+export const jobsApi = {
+  create: async (payload: CreateJobPayload): Promise<JobResponse> => {
+    const { data } = await apiClient.post<JobResponse>('/jobs', payload);
+    return data;
+  },
+
+  list: async (): Promise<JobResponse[]> => {
+    const { data } = await apiClient.get<JobResponse[]>('/jobs');
+    return data;
+  },
+
+  get: async (jobId: string): Promise<JobResponse> => {
+    const { data } = await apiClient.get<JobResponse>(`/jobs/${jobId}`);
+    return data;
+  },
+
+  getProgress: async (jobId: string): Promise<JobProgressResponse> => {
+    const { data } = await apiClient.get<JobProgressResponse>(`/jobs/${jobId}/progress`);
+    return data;
+  },
+
+  cancel: async (jobId: string): Promise<JobResponse> => {
+    const { data } = await apiClient.post<JobResponse>(`/jobs/${jobId}/cancel`);
+    return data;
+  },
+};

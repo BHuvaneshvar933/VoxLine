@@ -1,0 +1,12 @@
+# Oracle Cloud Infrastructure (OCI) Object Storage S3-compatible profile.
+# Set STORAGE_ENDPOINT=https://<namespace>.compat.objectstorage.<region>.oraclecloud.com
+voxbridge:
+  storage:
+    provider: s3
+    endpoint: ${STORAGE_ENDPOINT}
+    region: ${STORAGE_REGION:ap-hyderabad-1}
+    bucket: ${STORAGE_BUCKET:voxbridge}
+    access-key: ${STORAGE_ACCESS_KEY}
+    secret-key: ${STORAGE_SECRET_KEY}
+    path-style-access: true
+    auto-create-bucket: false

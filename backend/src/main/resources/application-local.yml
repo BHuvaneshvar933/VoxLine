@@ -4,3 +4,12 @@ voxbridge:
       # Local development fallback only — override via JWT_SECRET env var in non-local environments
       secret: ${JWT_SECRET:voxbridge-local-dev-secret-key-at-least-32-bytes-long-123456}
       expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  storage:
+    provider: ${STORAGE_PROVIDER:s3}
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
+    region: ${STORAGE_REGION:us-east-1}
+    bucket: ${STORAGE_BUCKET:voxbridge}
+    access-key: ${STORAGE_ACCESS_KEY:minioadmin}
+    secret-key: ${STORAGE_SECRET_KEY:minioadmin123}
+    path-style-access: true
+    auto-create-bucket: true

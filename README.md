@@ -1,6 +1,6 @@
 # VoxLine — AI-Powered Video Translation & Subtitle Generation Platform
 
-VoxBridge is an asynchronous, event-driven video translation and subtitle generation platform built with **Java 17 + Spring Boot 3**, **React + TypeScript**, **PostgreSQL**, **Apache Kafka**, **MinIO / Oracle Cloud Object Storage**, **FFmpeg**, and **Groq AI APIs**.
+VoxLine is an asynchronous, event-driven video translation and subtitle generation platform built with **Java 17 + Spring Boot 3**, **React + TypeScript**, **PostgreSQL**, **Apache Kafka**, **MinIO / Oracle Cloud Object Storage**, **FFmpeg**, and **Groq AI APIs**.
 
 ## Architecture Overview
 
@@ -50,7 +50,7 @@ npm run build
 
 ## Phase Status
 - [x] **Phase 1:** Project foundation, Docker Compose, Flyway `V1` (`users`), JWT auth & security, React dark SaaS auth UI
-- [ ] **Phase 2:** S3/MinIO storage abstraction, streaming video upload, job creation & ownership enforcement
+- [x] **Phase 2:** S3/MinIO storage abstraction, streaming video upload, job creation & ownership enforcement
 - [ ] **Phase 3:** FFmpeg audio extraction, Groq Whisper & LLM translation, deterministic Java SRT/VTT engine
 - [ ] **Phase 4:** Kafka event pipeline, Transactional Outbox, idempotency, retries & DLTs
 - [ ] **Phase 5:** Live SSE updates & interactive subtitle editor

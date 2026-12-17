@@ -35,9 +35,19 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(DuplicateResourceException.class)
-    public ResponseEntity<ApiError> handleDuplicate(
-            DuplicateResourceException ex,
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<ApiError> handleBadRequest(
+            BadRequestException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                ApiError.of(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage(), request.getRequestURI())
+        );
+    }
+
+    @ExceptionHandler({DuplicateResourceException.class, InvalidStateException.class})
+    public ResponseEntity<ApiError> handleConflict(
+            RuntimeException ex,
             HttpServletRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(

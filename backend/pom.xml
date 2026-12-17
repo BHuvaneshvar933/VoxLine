@@ -18,6 +18,7 @@
         <java.version>17</java.version>
         <jjwt.version>0.13.0</jjwt.version>
         <springdoc.version>2.8.13</springdoc.version>
+        <aws.sdk.version>2.61.2</aws.sdk.version>
     </properties>
 
     <dependencies>
@@ -80,6 +81,13 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
+        </dependency>
+
+        <!-- Object Storage (MinIO & OCI S3-Compatible API) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>${aws.sdk.version}</version>
         </dependency>
 
         <!-- Testing -->
