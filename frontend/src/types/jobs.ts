@@ -66,6 +66,25 @@ export interface CreateJobPayload {
   videoId: string;
   sourceLanguage: string;
   targetLanguage: string;
+  glossary?: Record<string, string>;
+}
+
+export interface SubtitleFileResponse {
+  id: string;
+  format: 'SRT' | 'VTT';
+  filename: string;
+  createdAt: string;
+}
+
+export interface TranslatedSegmentResponse {
+  transcriptSegmentId: string;
+  translatedSegmentId: string | null;
+  segmentIndex: number;
+  startTime: number;
+  endTime: number;
+  originalText: string;
+  translatedText: string;
+  needsReview: boolean;
 }
 
 export const LANGUAGE_OPTIONS = [

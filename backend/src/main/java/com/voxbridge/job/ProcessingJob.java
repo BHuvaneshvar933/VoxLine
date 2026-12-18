@@ -38,6 +38,9 @@ public class ProcessingJob {
     @Column(nullable = false)
     private int progress;
 
+    @Column(name = "glossary_json", columnDefinition = "TEXT")
+    private String glossaryJson;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -124,6 +127,14 @@ public class ProcessingJob {
 
     public void setProgress(int progress) {
         this.progress = progress;
+    }
+
+    public String getGlossaryJson() {
+        return glossaryJson;
+    }
+
+    public void setGlossaryJson(String glossaryJson) {
+        this.glossaryJson = glossaryJson;
     }
 
     public Instant getCreatedAt() {

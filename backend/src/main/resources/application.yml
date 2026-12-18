@@ -60,3 +60,26 @@ voxbridge:
   video:
     max-file-size-bytes: ${VIDEO_MAX_FILE_SIZE_BYTES:524288000}
     allowed-formats: mp4,mov,mkv
+  ffmpeg:
+    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+    ffprobe-path: ${FFPROBE_PATH:ffprobe}
+    chunk-duration-seconds: ${FFMPEG_CHUNK_SECONDS:600}
+    timeout-seconds: ${FFMPEG_TIMEOUT_SECONDS:300}
+  ai:
+    groq:
+      base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}
+      api-key: ${GROQ_API_KEY:}
+      whisper-model: ${GROQ_WHISPER_MODEL:whisper-large-v3-turbo}
+      llm-model: ${GROQ_LLM_MODEL:llama-3.3-70b-versatile}
+      translation-batch-size: ${GROQ_TRANSLATION_BATCH_SIZE:15}
+      connect-timeout-seconds: 15
+      read-timeout-seconds: 120
+  subtitle:
+    max-lines-per-cue: 2
+    max-chars-per-line: 42
+    min-duration-seconds: 1.0
+    max-duration-seconds: 7.0
+    max-chars-per-second: 20.0
+    min-gap-seconds: 0.05
+  pipeline:
+    auto-start-on-job-create: ${PIPELINE_AUTO_START:true}

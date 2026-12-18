@@ -55,6 +55,14 @@ public class JobController {
         return ResponseEntity.ok(jobService.getJobProgress(principal.getId(), jobId));
     }
 
+    @PostMapping("/{jobId}/retry")
+    public ResponseEntity<JobResponse> retryJob(
+            @AuthenticationPrincipal VoxBridgeUserDetails principal,
+            @PathVariable UUID jobId
+    ) {
+        return ResponseEntity.ok(jobService.retryJob(principal.getId(), jobId));
+    }
+
     @PostMapping("/{jobId}/cancel")
     public ResponseEntity<JobResponse> cancelJob(
             @AuthenticationPrincipal VoxBridgeUserDetails principal,

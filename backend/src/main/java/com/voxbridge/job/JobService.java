@@ -1,14 +1,19 @@
 package com.voxbridge.job;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voxbridge.common.BadRequestException;
 import com.voxbridge.common.InvalidStateException;
 import com.voxbridge.common.ResourceNotFoundException;
+import com.voxbridge.processing.PipelineConfig;
+import com.voxbridge.processing.PipelineOrchestrator;
 import com.voxbridge.video.VideoFile;
 import com.voxbridge.video.VideoFileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Comparator;
 import java.util.List;
@@ -27,17 +32,26 @@ public class JobService {
     private final JobStageRepository stageRepository;
     private final JobEventRepository eventRepository;
     private final VideoFileRepository videoFileRepository;
+    private final PipelineOrchestrator pipelineOrchestrator;
+    private final PipelineConfig.PipelineProperties pipelineProperties;
+    private final ObjectMapper objectMapper;
 
     public JobService(
             ProcessingJobRepository jobRepository,
             JobStageRepository stageRepository,
             JobEventRepository eventRepository,
-            VideoFileRepository videoFileRepository
+            VideoFileRepository videoFileRepository,
+            PipelineOrchestrator pipelineOrchestrator,
+            PipelineConfig.PipelineProperties pipelineProperties,
+            ObjectMapper objectMapper
     ) {
         this.jobRepository = jobRepository;
         this.stageRepository = stageRepository;
         this.eventRepository = eventRepository;
         this.videoFileRepository = videoFileRepository;
+        this.pipelineOrchestrator = pipelineOrchestrator;
+        this.pipelineProperties = pipelineProperties;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -55,28 +69,35 @@ public class JobService {
             throw new BadRequestException("Source and target languages must be different");
         }
 
-        ProcessingJob job = jobRepository.save(new ProcessingJob(
+        ProcessingJob job = new ProcessingJob(
                 userId,
                 video.getId(),
                 sourceLang,
                 targetLang,
                 JobStatus.QUEUED,
                 0
-        ));
+        );
+        if (request.glossary() != null && !request.glossary().isEmpty()) {
+            job.setGlossaryJson(serializeGlossary(request.glossary()));
+        }
+        job = jobRepository.save(job);
 
+        UUID jobId = job.getId();
         List<JobStage> stages = StageName.pipelineOrder().stream()
-                .map(stageName -> new JobStage(job.getId(), stageName, StageStatus.PENDING))
+                .map(stageName -> new JobStage(jobId, stageName, StageStatus.PENDING))
                 .toList();
         stageRepository.saveAll(stages);
 
         eventRepository.save(new JobEvent(
-                job.getId(),
+                jobId,
                 "JOB_CREATED",
                 "Job queued for translation (" + sourceLang + " -> " + targetLang + ")"
         ));
 
         log.info("Created processing jobId={} userId={} videoId={} ({} -> {})",
-                job.getId(), userId, video.getId(), sourceLang, targetLang);
+                jobId, userId, video.getId(), sourceLang, targetLang);
+
+        schedulePipelineAfterCommit(jobId);
 
         return JobResponse.from(job, video, toOrderedStageResponses(stages));
     }
@@ -140,6 +161,35 @@ public class JobService {
     }
 
     @Transactional
+    public JobResponse retryJob(UUID userId, UUID jobId) {
+        ProcessingJob job = findOwnedJob(userId, jobId);
+        if (job.getStatus() != JobStatus.FAILED && job.getStatus() != JobStatus.CANCELLED) {
+            throw new InvalidStateException("Only FAILED or CANCELLED jobs can be retried");
+        }
+
+        job.setStatus(JobStatus.QUEUED);
+        job.setProgress(0);
+        jobRepository.save(job);
+
+        List<JobStage> stages = stageRepository.findAllByJobId(job.getId());
+        for (JobStage stage : stages) {
+            stage.setStatus(StageStatus.PENDING);
+            stage.setStartedAt(null);
+            stage.setCompletedAt(null);
+            stage.setErrorMessage(null);
+        }
+        stageRepository.saveAll(stages);
+
+        eventRepository.save(new JobEvent(job.getId(), "JOB_RETRY_REQUESTED", "Job queued for retry"));
+        log.info("Retrying processing jobId={} userId={}", jobId, userId);
+
+        schedulePipelineAfterCommit(job.getId());
+
+        VideoFile video = videoFileRepository.findById(job.getVideoId()).orElse(null);
+        return JobResponse.from(job, video, toOrderedStageResponses(stages));
+    }
+
+    @Transactional
     public JobResponse cancelJob(UUID userId, UUID jobId) {
         ProcessingJob job = findOwnedJob(userId, jobId);
         if (job.getStatus() == JobStatus.COMPLETED || job.getStatus() == JobStatus.CANCELLED) {
@@ -162,6 +212,30 @@ public class JobService {
 
         VideoFile video = videoFileRepository.findById(job.getVideoId()).orElse(null);
         return JobResponse.from(job, video, toOrderedStageResponses(stages));
+    }
+
+    private void schedulePipelineAfterCommit(UUID jobId) {
+        if (!pipelineProperties.autoStartOnJobCreate()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    pipelineOrchestrator.executePipelineAsync(jobId);
+                }
+            });
+        } else {
+            pipelineOrchestrator.executePipelineAsync(jobId);
+        }
+    }
+
+    private String serializeGlossary(Map<String, String> glossary) {
+        try {
+            return objectMapper.writeValueAsString(glossary);
+        } catch (Exception ex) {
+            throw new BadRequestException("Invalid glossary format");
+        }
     }
 
     private ProcessingJob findOwnedJob(UUID userId, UUID jobId) {

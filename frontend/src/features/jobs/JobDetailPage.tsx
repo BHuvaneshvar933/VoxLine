@@ -1,11 +1,27 @@
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CheckCircle2, Clock, Layers } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  Clock,
+  Download,
+  FileText,
+  Layers,
+  RotateCcw,
+} from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { formatBytes, StatusBadge } from '@/components/StatusBadge';
 import { jobsApi } from '@/api/jobs';
+
+function formatTime(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = (seconds % 60).toFixed(1).padStart(4, '0');
+  return `${String(mins).padStart(2, '0')}:${secs}`;
+}
 
 export function JobDetailPage() {
   const { jobId } = useParams<{ jobId: string }>();
@@ -15,16 +31,47 @@ export function JobDetailPage() {
     queryKey: ['job', jobId],
     queryFn: () => jobsApi.get(jobId!),
     enabled: Boolean(jobId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === 'QUEUED' || status === 'PROCESSING' ? 2000 : false;
+    },
   });
 
   const { data: progress } = useQuery({
     queryKey: ['job-progress', jobId],
     queryFn: () => jobsApi.getProgress(jobId!),
     enabled: Boolean(jobId),
+    refetchInterval: () => {
+      const status = job?.status;
+      return status === 'QUEUED' || status === 'PROCESSING' ? 2000 : false;
+    },
+  });
+
+  const isCompleted = job?.status === 'COMPLETED';
+
+  const { data: subtitles = [] } = useQuery({
+    queryKey: ['job-subtitles', jobId],
+    queryFn: () => jobsApi.listSubtitles(jobId!),
+    enabled: Boolean(jobId) && isCompleted,
+  });
+
+  const { data: segments = [] } = useQuery({
+    queryKey: ['job-translation', jobId],
+    queryFn: () => jobsApi.getTranslation(jobId!),
+    enabled: Boolean(jobId) && isCompleted,
   });
 
   const cancelMutation = useMutation({
     mutationFn: () => jobsApi.cancel(jobId!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['job', jobId] });
+      queryClient.invalidateQueries({ queryKey: ['job-progress', jobId] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+    },
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: () => jobsApi.retry(jobId!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['job', jobId] });
       queryClient.invalidateQueries({ queryKey: ['job-progress', jobId] });
@@ -43,7 +90,7 @@ export function JobDetailPage() {
   if (!job) {
     return (
       <AppShell>
-        <Card className="text-center space-y-3">
+        <Card className="space-y-3 text-center">
           <p className="text-sm text-red-400">Job not found or access denied.</p>
           <Link to="/dashboard">
             <Button variant="secondary">Back to Dashboard</Button>
@@ -54,6 +101,9 @@ export function JobDetailPage() {
   }
 
   const canCancel = job.status !== 'COMPLETED' && job.status !== 'CANCELLED';
+  const canRetry = job.status === 'FAILED' || job.status === 'CANCELLED';
+  const stages = progress?.stages ?? job.stages;
+  const currentPercent = progress?.progress ?? job.progress;
 
   return (
     <AppShell>
@@ -79,40 +129,85 @@ export function JobDetailPage() {
                 {job.sourceLanguage} → {job.targetLanguage}
               </span>{' '}
               · {job.videoFormat?.toUpperCase()} ({formatBytes(job.videoSize)})
+              {job.videoDuration ? ` · ${job.videoDuration.toFixed(1)}s` : ''}
             </p>
           </div>
 
-          {canCancel && (
-            <Button
-              variant="secondary"
-              className="gap-2 border-red-500/40 text-red-300 hover:bg-red-500/10"
-              disabled={cancelMutation.isPending}
-              onClick={() => cancelMutation.mutate()}
-            >
-              <Ban className="h-4 w-4" />
-              {cancelMutation.isPending ? 'Cancelling...' : 'Cancel Job'}
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {canRetry && (
+              <Button
+                variant="primary"
+                className="gap-2"
+                disabled={retryMutation.isPending}
+                onClick={() => retryMutation.mutate()}
+              >
+                <RotateCcw className="h-4 w-4" />
+                {retryMutation.isPending ? 'Retrying...' : 'Retry Job'}
+              </Button>
+            )}
+            {canCancel && (
+              <Button
+                variant="secondary"
+                className="gap-2 border-red-500/40 text-red-300 hover:bg-red-500/10"
+                disabled={cancelMutation.isPending}
+                onClick={() => cancelMutation.mutate()}
+              >
+                <Ban className="h-4 w-4" />
+                {cancelMutation.isPending ? 'Cancelling...' : 'Cancel Job'}
+              </Button>
+            )}
+          </div>
         </div>
 
         <Card>
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium">Overall Progress</span>
-            <span className="font-mono text-slate-300">{progress?.progress ?? job.progress}%</span>
+            <span className="font-medium">
+              Overall Progress
+              {progress?.currentStage && (job.status === 'QUEUED' || job.status === 'PROCESSING')
+                ? ` · ${progress.currentStage.replace('_', ' ')}`
+                : ''}
+            </span>
+            <span className="font-mono text-slate-300">{currentPercent}%</span>
           </div>
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-primary transition-all"
-              style={{ width: `${progress?.progress ?? job.progress}%` }}
-            />
+            <div className="h-full bg-primary transition-all" style={{ width: `${currentPercent}%` }} />
           </div>
-          {job.status === 'QUEUED' && (
-            <p className="mt-3 text-xs text-amber-300/90">
-              Job is queued and persisted in PostgreSQL. Automated FFmpeg + AI pipeline execution
-              connects in Phase 3.
-            </p>
-          )}
         </Card>
+
+        {isCompleted && subtitles.length > 0 && (
+          <Card>
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                  <FileText className="h-4 w-4 text-emerald-400" />
+                  Generated Subtitles Ready
+                </h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  Download timed SRT or WebVTT subtitle files.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {subtitles.map((file) => (
+                  <Button
+                    key={file.id}
+                    variant="secondary"
+                    className="gap-2"
+                    onClick={() =>
+                      jobsApi.downloadSubtitle(
+                        job.id,
+                        file.id,
+                        `voxbridge-${job.targetLanguage}.${file.format.toLowerCase()}`
+                      )
+                    }
+                  >
+                    <Download className="h-4 w-4" />
+                    Download .{file.format}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </Card>
+        )}
 
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
@@ -121,13 +216,13 @@ export function JobDetailPage() {
               Processing Stages
             </h2>
             <div className="space-y-3">
-              {job.stages.map((stage) => (
+              {stages.map((stage) => (
                 <div
                   key={stage.id}
                   className="flex items-center justify-between rounded-lg border border-border bg-slate-950/40 px-4 py-3"
                 >
                   <div>
-                    <p className="text-sm font-medium">{stage.stageName.replace('_', ' ')}</p>
+                    <p className="text-sm font-medium">{stage.stageName.replaceAll('_', ' ')}</p>
                     <p className="text-xs text-slate-400">Attempts: {stage.attemptCount}</p>
                     {stage.errorMessage && (
                       <p className="mt-1 text-xs text-red-400">{stage.errorMessage}</p>
@@ -147,7 +242,7 @@ export function JobDetailPage() {
             {!progress || progress.recentEvents.length === 0 ? (
               <p className="text-sm text-slate-400">No events recorded yet.</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
                 {progress.recentEvents.map((event) => (
                   <div
                     key={event.id}
@@ -169,6 +264,51 @@ export function JobDetailPage() {
             )}
           </Card>
         </div>
+
+        {isCompleted && segments.length > 0 && (
+          <Card className="p-0 overflow-hidden">
+            <div className="border-b border-border px-6 py-4">
+              <h2 className="text-base font-semibold">Transcript vs Translation Preview</h2>
+              <p className="mt-0.5 text-xs text-slate-400">
+                Side-by-side comparison of original speech and translated segments.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border bg-slate-950/40 text-xs uppercase text-slate-400">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">#</th>
+                    <th className="px-4 py-3 font-medium">Timing</th>
+                    <th className="px-4 py-3 font-medium">Original ({job.sourceLanguage})</th>
+                    <th className="px-4 py-3 font-medium">Translated ({job.targetLanguage})</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {segments.map((seg) => (
+                    <tr key={seg.transcriptSegmentId} className="align-top hover:bg-muted/20">
+                      <td className="px-4 py-3 font-mono text-xs text-slate-400">
+                        {seg.segmentIndex}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-400">
+                        {formatTime(seg.startTime)} → {formatTime(seg.endTime)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-300">{seg.originalText}</td>
+                      <td className="px-4 py-3 text-foreground">
+                        <p>{seg.translatedText}</p>
+                        {seg.needsReview && (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                            <AlertTriangle className="h-3 w-3" />
+                            Timing review suggested
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
       </div>
     </AppShell>
   );

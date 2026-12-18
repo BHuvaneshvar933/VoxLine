@@ -1,5 +1,11 @@
 import { apiClient } from './client';
-import type { CreateJobPayload, JobProgressResponse, JobResponse } from '@/types/jobs';
+import type {
+  CreateJobPayload,
+  JobProgressResponse,
+  JobResponse,
+  SubtitleFileResponse,
+  TranslatedSegmentResponse,
+} from '@/types/jobs';
 
 export const jobsApi = {
   create: async (payload: CreateJobPayload): Promise<JobResponse> => {
@@ -22,8 +28,37 @@ export const jobsApi = {
     return data;
   },
 
+  retry: async (jobId: string): Promise<JobResponse> => {
+    const { data } = await apiClient.post<JobResponse>(`/jobs/${jobId}/retry`);
+    return data;
+  },
+
   cancel: async (jobId: string): Promise<JobResponse> => {
     const { data } = await apiClient.post<JobResponse>(`/jobs/${jobId}/cancel`);
     return data;
+  },
+
+  getTranslation: async (jobId: string): Promise<TranslatedSegmentResponse[]> => {
+    const { data } = await apiClient.get<TranslatedSegmentResponse[]>(`/jobs/${jobId}/translation`);
+    return data;
+  },
+
+  listSubtitles: async (jobId: string): Promise<SubtitleFileResponse[]> => {
+    const { data } = await apiClient.get<SubtitleFileResponse[]>(`/jobs/${jobId}/subtitles`);
+    return data;
+  },
+
+  downloadSubtitle: async (jobId: string, fileId: string, filename: string): Promise<void> => {
+    const response = await apiClient.get<Blob>(`/jobs/${jobId}/download/${fileId}`, {
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(response.data);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
   },
 };

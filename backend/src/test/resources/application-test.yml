@@ -20,3 +20,5 @@ voxbridge:
     allowed-origins: http://localhost:5173
   storage:
     provider: local
+  pipeline:
+    auto-start-on-job-create: false
