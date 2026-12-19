@@ -52,7 +52,7 @@ npm run build
 - [x] **Phase 1:** Project foundation, Docker Compose, Flyway `V1` (`users`), JWT auth & security, React dark SaaS auth UI
 - [x] **Phase 2:** S3/MinIO storage abstraction, streaming video upload, job creation & ownership enforcement
 - [x] **Phase 3:** FFmpeg audio extraction, Groq Whisper & LLM translation, deterministic Java SRT/VTT engine
-- [ ] **Phase 4:** Kafka event pipeline, Transactional Outbox, idempotency, retries & DLTs
+- [x] **Phase 4:** Kafka event pipeline, Transactional Outbox, idempotency, retries & DLTs
 - [ ] **Phase 5:** Live SSE updates & interactive subtitle editor
 - [ ] **Phase 6:** FFmpeg soft/hard subtitle video rendering
 - [ ] **Phase 7:** Failure-recovery tests, structured MDC logging & metrics

@@ -1,9 +1,13 @@
 package com.voxbridge.job;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.voxbridge.audio.ChunkRef;
 import com.voxbridge.common.BadRequestException;
 import com.voxbridge.common.InvalidStateException;
 import com.voxbridge.common.ResourceNotFoundException;
+import com.voxbridge.messaging.KafkaTopics;
+import com.voxbridge.messaging.OutboxService;
+import com.voxbridge.messaging.PipelineEvent;
 import com.voxbridge.processing.PipelineConfig;
 import com.voxbridge.processing.PipelineOrchestrator;
 import com.voxbridge.video.VideoFile;
@@ -34,6 +38,7 @@ public class JobService {
     private final VideoFileRepository videoFileRepository;
     private final PipelineOrchestrator pipelineOrchestrator;
     private final PipelineConfig.PipelineProperties pipelineProperties;
+    private final OutboxService outboxService;
     private final ObjectMapper objectMapper;
 
     public JobService(
@@ -43,6 +48,7 @@ public class JobService {
             VideoFileRepository videoFileRepository,
             PipelineOrchestrator pipelineOrchestrator,
             PipelineConfig.PipelineProperties pipelineProperties,
+            OutboxService outboxService,
             ObjectMapper objectMapper
     ) {
         this.jobRepository = jobRepository;
@@ -51,6 +57,7 @@ public class JobService {
         this.videoFileRepository = videoFileRepository;
         this.pipelineOrchestrator = pipelineOrchestrator;
         this.pipelineProperties = pipelineProperties;
+        this.outboxService = outboxService;
         this.objectMapper = objectMapper;
     }
 
@@ -97,7 +104,7 @@ public class JobService {
         log.info("Created processing jobId={} userId={} videoId={} ({} -> {})",
                 jobId, userId, video.getId(), sourceLang, targetLang);
 
-        schedulePipelineAfterCommit(jobId);
+        dispatchInitialStage(job, StageName.AUDIO_EXTRACTION);
 
         return JobResponse.from(job, video, toOrderedStageResponses(stages));
     }
@@ -167,12 +174,24 @@ public class JobService {
             throw new InvalidStateException("Only FAILED or CANCELLED jobs can be retried");
         }
 
-        job.setStatus(JobStatus.QUEUED);
-        job.setProgress(0);
-        jobRepository.save(job);
+        List<StageName> order = StageName.pipelineOrder();
+        List<JobStage> stages = stageRepository.findAllByJobId(job.getId()).stream()
+                .sorted(Comparator.comparingInt(s -> order.indexOf(s.getStageName())))
+                .toList();
 
-        List<JobStage> stages = stageRepository.findAllByJobId(job.getId());
-        for (JobStage stage : stages) {
+        int resumeIdx = 0;
+        while (resumeIdx < stages.size()
+                && (stages.get(resumeIdx).getStatus() == StageStatus.COMPLETED
+                || stages.get(resumeIdx).getStatus() == StageStatus.SKIPPED)) {
+            resumeIdx++;
+        }
+        if (resumeIdx >= stages.size()) {
+            resumeIdx = 0;
+        }
+
+        StageName resumeStage = stages.get(resumeIdx).getStageName();
+        for (int i = resumeIdx; i < stages.size(); i++) {
+            JobStage stage = stages.get(i);
             stage.setStatus(StageStatus.PENDING);
             stage.setStartedAt(null);
             stage.setCompletedAt(null);
@@ -180,10 +199,25 @@ public class JobService {
         }
         stageRepository.saveAll(stages);
 
-        eventRepository.save(new JobEvent(job.getId(), "JOB_RETRY_REQUESTED", "Job queued for retry"));
-        log.info("Retrying processing jobId={} userId={}", jobId, userId);
+        int baseProgress = switch (resumeStage) {
+            case AUDIO_EXTRACTION -> 0;
+            case TRANSCRIPTION -> 25;
+            case TRANSLATION -> 50;
+            case SUBTITLE_GENERATION -> 75;
+            case VIDEO_RENDERING -> 95;
+        };
+        job.setStatus(JobStatus.QUEUED);
+        job.setProgress(baseProgress);
+        jobRepository.save(job);
 
-        schedulePipelineAfterCommit(job.getId());
+        eventRepository.save(new JobEvent(
+                job.getId(),
+                "JOB_RETRY_REQUESTED",
+                "Job queued for retry from stage " + resumeStage.name()
+        ));
+        log.info("Retrying processing jobId={} userId={} resumeStage={}", jobId, userId, resumeStage);
+
+        dispatchInitialStage(job, resumeStage);
 
         VideoFile video = videoFileRepository.findById(job.getVideoId()).orElse(null);
         return JobResponse.from(job, video, toOrderedStageResponses(stages));
@@ -214,10 +248,58 @@ public class JobService {
         return JobResponse.from(job, video, toOrderedStageResponses(stages));
     }
 
-    private void schedulePipelineAfterCommit(UUID jobId) {
+    private void dispatchInitialStage(ProcessingJob job, StageName startStage) {
         if (!pipelineProperties.autoStartOnJobCreate()) {
             return;
         }
+        UUID jobId = job.getId();
+        if (pipelineProperties.isKafkaMode()) {
+            switch (startStage) {
+                case AUDIO_EXTRACTION -> outboxService.enqueue(
+                        jobId,
+                        KafkaTopics.VIDEO_UPLOADED,
+                        PipelineEvent.videoUploaded(jobId, job.getUserId(), job.getVideoId())
+                );
+                case TRANSCRIPTION -> outboxService.enqueue(
+                        jobId,
+                        KafkaTopics.AUDIO_EXTRACTED,
+                        PipelineEvent.audioExtracted(
+                                jobId,
+                                job.getUserId(),
+                                job.getVideoId(),
+                                String.format("jobs/%s/audio/source.wav", jobId),
+                                List.of(new ChunkRef(0, 0.0, String.format("jobs/%s/audio/source.wav", jobId)))
+                        )
+                );
+                case TRANSLATION -> outboxService.enqueue(
+                        jobId,
+                        KafkaTopics.TRANSCRIPTION_COMPLETED,
+                        PipelineEvent.transcriptionCompleted(
+                                jobId,
+                                job.getUserId(),
+                                job.getVideoId(),
+                                String.format("jobs/%s/transcripts/original.json", jobId)
+                        )
+                );
+                case SUBTITLE_GENERATION -> outboxService.enqueue(
+                        jobId,
+                        KafkaTopics.TRANSLATION_COMPLETED,
+                        PipelineEvent.translationCompleted(
+                                jobId,
+                                job.getUserId(),
+                                job.getVideoId(),
+                                String.format("jobs/%s/translations/translated.json", jobId)
+                        )
+                );
+                case VIDEO_RENDERING -> outboxService.enqueue(
+                        jobId,
+                        KafkaTopics.SUBTITLES_GENERATED,
+                        PipelineEvent.subtitlesGenerated(jobId, job.getUserId(), job.getVideoId())
+                );
+            }
+            return;
+        }
+
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

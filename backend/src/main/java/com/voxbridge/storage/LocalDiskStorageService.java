@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.Comparator;
+import java.util.stream.Stream;
 
 /**
  * Temp-directory-backed StorageService used in automated tests when Docker/MinIO is unavailable.
@@ -81,6 +83,25 @@ public class LocalDiskStorageService implements StorageService {
             Files.deleteIfExists(resolveKey(key));
         } catch (IOException ex) {
             throw new StorageException("Failed to delete local object: " + key, ex);
+        }
+    }
+
+    @Override
+    public void deletePrefix(String prefix) {
+        Path root = resolveKey(prefix);
+        if (!Files.exists(root)) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(root)) {
+            walk.sorted(Comparator.reverseOrder())
+                    .forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                        }
+                    });
+        } catch (IOException ex) {
+            throw new StorageException("Failed to delete local prefix: " + prefix, ex);
         }
     }
 

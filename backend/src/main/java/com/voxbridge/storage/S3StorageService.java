@@ -12,9 +12,12 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
@@ -121,6 +124,28 @@ public class S3StorageService implements StorageService {
                     .build());
         } catch (Exception ex) {
             throw new StorageException("Failed to delete object for key: " + key, ex);
+        }
+    }
+
+    @Override
+    public void deletePrefix(String prefix) {
+        try {
+            String continuationToken = null;
+            do {
+                ListObjectsV2Request.Builder req = ListObjectsV2Request.builder()
+                        .bucket(properties.bucket())
+                        .prefix(prefix);
+                if (continuationToken != null) {
+                    req.continuationToken(continuationToken);
+                }
+                ListObjectsV2Response response = s3Client.listObjectsV2(req.build());
+                for (S3Object obj : response.contents()) {
+                    delete(obj.key());
+                }
+                continuationToken = response.isTruncated() ? response.nextContinuationToken() : null;
+            } while (continuationToken != null);
+        } catch (Exception ex) {
+            throw new StorageException("Failed to delete objects under prefix: " + prefix, ex);
         }
     }
 

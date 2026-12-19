@@ -19,5 +19,7 @@ public interface StorageService {
 
     void delete(String key);
 
+    void deletePrefix(String prefix);
+
     boolean exists(String key);
 }

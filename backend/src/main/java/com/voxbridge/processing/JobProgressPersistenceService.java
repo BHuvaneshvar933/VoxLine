@@ -9,6 +9,8 @@ import com.voxbridge.job.ProcessingJob;
 import com.voxbridge.job.ProcessingJobRepository;
 import com.voxbridge.job.StageName;
 import com.voxbridge.job.StageStatus;
+import com.voxbridge.messaging.OutboxService;
+import com.voxbridge.messaging.PipelineEvent;
 import com.voxbridge.video.VideoFile;
 import com.voxbridge.video.VideoFileRepository;
 import org.springframework.stereotype.Service;
@@ -24,28 +26,33 @@ public class JobProgressPersistenceService {
     private final JobStageRepository stageRepository;
     private final JobEventRepository eventRepository;
     private final VideoFileRepository videoFileRepository;
+    private final OutboxService outboxService;
 
     public JobProgressPersistenceService(
             ProcessingJobRepository jobRepository,
             JobStageRepository stageRepository,
             JobEventRepository eventRepository,
-            VideoFileRepository videoFileRepository
+            VideoFileRepository videoFileRepository,
+            OutboxService outboxService
     ) {
         this.jobRepository = jobRepository;
         this.stageRepository = stageRepository;
         this.eventRepository = eventRepository;
         this.videoFileRepository = videoFileRepository;
+        this.outboxService = outboxService;
     }
 
     @Transactional
     public void markJobProcessing(UUID jobId) {
         ProcessingJob job = jobRepository.findById(jobId).orElseThrow();
-        if (job.getStatus() == JobStatus.CANCELLED) {
+        if (job.getStatus() == JobStatus.CANCELLED || job.getStatus() == JobStatus.COMPLETED) {
             return;
         }
-        job.setStatus(JobStatus.PROCESSING);
-        jobRepository.save(job);
-        eventRepository.save(new JobEvent(jobId, "PIPELINE_STARTED", "Processing pipeline started"));
+        if (job.getStatus() != JobStatus.PROCESSING) {
+            job.setStatus(JobStatus.PROCESSING);
+            jobRepository.save(job);
+            eventRepository.save(new JobEvent(jobId, "PIPELINE_STARTED", "Processing pipeline started"));
+        }
     }
 
     @Transactional(readOnly = true)
@@ -53,6 +60,13 @@ public class JobProgressPersistenceService {
         return jobRepository.findById(jobId)
                 .map(j -> j.getStatus() == JobStatus.CANCELLED)
                 .orElse(true);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isStageCompleted(UUID jobId, StageName stageName) {
+        return stageRepository.findByJobIdAndStageName(jobId, stageName)
+                .map(s -> s.getStatus() == StageStatus.COMPLETED || s.getStatus() == StageStatus.SKIPPED)
+                .orElse(false);
     }
 
     @Transactional
@@ -83,6 +97,19 @@ public class JobProgressPersistenceService {
     }
 
     @Transactional
+    public void completeStageAndEnqueue(
+            UUID jobId,
+            StageName stageName,
+            int progress,
+            String message,
+            String nextTopic,
+            PipelineEvent nextEvent
+    ) {
+        completeStage(jobId, stageName, progress, message);
+        outboxService.enqueue(jobId, nextTopic, nextEvent);
+    }
+
+    @Transactional
     public void skipStage(UUID jobId, StageName stageName, int progress, String message) {
         JobStage stage = stageRepository.findByJobIdAndStageName(jobId, stageName).orElseThrow();
         stage.setStatus(StageStatus.SKIPPED);
@@ -94,6 +121,19 @@ public class JobProgressPersistenceService {
         jobRepository.save(job);
 
         eventRepository.save(new JobEvent(jobId, stageName.name() + "_SKIPPED", message));
+    }
+
+    @Transactional
+    public void skipStageAndEnqueue(
+            UUID jobId,
+            StageName stageName,
+            int progress,
+            String message,
+            String nextTopic,
+            PipelineEvent nextEvent
+    ) {
+        skipStage(jobId, stageName, progress, message);
+        outboxService.enqueue(jobId, nextTopic, nextEvent);
     }
 
     @Transactional
@@ -110,7 +150,7 @@ public class JobProgressPersistenceService {
         });
 
         jobRepository.findById(jobId).ifPresent(job -> {
-            if (job.getStatus() != JobStatus.CANCELLED) {
+            if (job.getStatus() != JobStatus.CANCELLED && job.getStatus() != JobStatus.COMPLETED) {
                 job.setStatus(JobStatus.FAILED);
                 jobRepository.save(job);
             }
@@ -125,10 +165,12 @@ public class JobProgressPersistenceService {
         if (job.getStatus() == JobStatus.CANCELLED) {
             return;
         }
-        job.setStatus(JobStatus.COMPLETED);
-        job.setProgress(100);
-        jobRepository.save(job);
-        eventRepository.save(new JobEvent(jobId, "JOB_COMPLETED", "Subtitles generated and ready for download"));
+        if (job.getStatus() != JobStatus.COMPLETED) {
+            job.setStatus(JobStatus.COMPLETED);
+            job.setProgress(100);
+            jobRepository.save(job);
+            eventRepository.save(new JobEvent(jobId, "JOB_COMPLETED", "Subtitles generated and ready for download"));
+        }
     }
 
     @Transactional

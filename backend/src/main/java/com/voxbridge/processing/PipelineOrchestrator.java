@@ -5,6 +5,7 @@ import com.voxbridge.audio.AudioExtractionService;
 import com.voxbridge.job.ProcessingJob;
 import com.voxbridge.job.ProcessingJobRepository;
 import com.voxbridge.job.StageName;
+import com.voxbridge.storage.StorageService;
 import com.voxbridge.subtitle.SubtitleFile;
 import com.voxbridge.subtitle.SubtitleService;
 import com.voxbridge.transcription.TranscriptionService;
@@ -32,6 +33,7 @@ public class PipelineOrchestrator {
     private final TranscriptionService transcriptionService;
     private final TranslationService translationService;
     private final SubtitleService subtitleService;
+    private final StorageService storageService;
 
     public PipelineOrchestrator(
             ProcessingJobRepository jobRepository,
@@ -40,7 +42,8 @@ public class PipelineOrchestrator {
             AudioExtractionService audioExtractionService,
             TranscriptionService transcriptionService,
             TranslationService translationService,
-            SubtitleService subtitleService
+            SubtitleService subtitleService,
+            StorageService storageService
     ) {
         this.jobRepository = jobRepository;
         this.videoFileRepository = videoFileRepository;
@@ -49,6 +52,7 @@ public class PipelineOrchestrator {
         this.transcriptionService = transcriptionService;
         this.translationService = translationService;
         this.subtitleService = subtitleService;
+        this.storageService = storageService;
     }
 
     @Async("pipelineExecutor")
@@ -127,6 +131,7 @@ public class PipelineOrchestrator {
             progressService.skipStage(jobId, currentStage, 100,
                     "Video rendering skipped (subtitle-only export)");
             progressService.completeJob(jobId);
+            storageService.deletePrefix(String.format("jobs/%s/audio/", jobId));
             log.info("Pipeline completed successfully for jobId={}", jobId);
         } catch (Exception ex) {
             log.error("Pipeline failed at stage={} for jobId={}: {}", currentStage, jobId, ex.getMessage(), ex);
