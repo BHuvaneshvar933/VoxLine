@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  Edit3,
   FileText,
   Layers,
+  Radio,
   RotateCcw,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -16,6 +18,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { formatBytes, StatusBadge } from '@/components/StatusBadge';
 import { jobsApi } from '@/api/jobs';
+import { useJobEventsStream } from '@/hooks/useJobEventsStream';
 
 function formatTime(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -31,20 +34,16 @@ export function JobDetailPage() {
     queryKey: ['job', jobId],
     queryFn: () => jobsApi.get(jobId!),
     enabled: Boolean(jobId),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === 'QUEUED' || status === 'PROCESSING' ? 2000 : false;
-    },
   });
+
+  const isActive = job?.status === 'QUEUED' || job?.status === 'PROCESSING';
+  const { connected: sseConnected } = useJobEventsStream(jobId, Boolean(isActive));
 
   const { data: progress } = useQuery({
     queryKey: ['job-progress', jobId],
     queryFn: () => jobsApi.getProgress(jobId!),
     enabled: Boolean(jobId),
-    refetchInterval: () => {
-      const status = job?.status;
-      return status === 'QUEUED' || status === 'PROCESSING' ? 2000 : false;
-    },
+    refetchInterval: isActive && !sseConnected ? 3000 : false,
   });
 
   const isCompleted = job?.status === 'COMPLETED';
@@ -161,11 +160,17 @@ export function JobDetailPage() {
 
         <Card>
           <div className="flex items-center justify-between text-sm">
-            <span className="font-medium">
+            <span className="flex items-center gap-2 font-medium">
               Overall Progress
-              {progress?.currentStage && (job.status === 'QUEUED' || job.status === 'PROCESSING')
+              {progress?.currentStage && isActive
                 ? ` · ${progress.currentStage.replace('_', ' ')}`
                 : ''}
+              {sseConnected && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                  <Radio className="h-3 w-3 animate-pulse" />
+                  Live SSE
+                </span>
+              )}
             </span>
             <span className="font-mono text-slate-300">{currentPercent}%</span>
           </div>
@@ -187,6 +192,12 @@ export function JobDetailPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Link to={`/jobs/${job.id}/editor`}>
+                  <Button variant="primary" className="gap-2">
+                    <Edit3 className="h-4 w-4" />
+                    Open Subtitle Editor
+                  </Button>
+                </Link>
                 {subtitles.map((file) => (
                   <Button
                     key={file.id}

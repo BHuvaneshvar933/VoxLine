@@ -48,6 +48,30 @@ export const jobsApi = {
     return data;
   },
 
+  updateSegment: async (
+    jobId: string,
+    segmentId: string,
+    translatedText: string
+  ): Promise<TranslatedSegmentResponse> => {
+    const { data } = await apiClient.patch<TranslatedSegmentResponse>(
+      `/jobs/${jobId}/segments/${segmentId}`,
+      { translatedText }
+    );
+    return data;
+  },
+
+  regenerateSubtitles: async (jobId: string): Promise<SubtitleFileResponse[]> => {
+    const { data } = await apiClient.post<SubtitleFileResponse[]>(`/jobs/${jobId}/subtitles/regenerate`);
+    return data;
+  },
+
+  fetchVideoBlobUrl: async (jobId: string): Promise<string> => {
+    const response = await apiClient.get<Blob>(`/jobs/${jobId}/video`, {
+      responseType: 'blob',
+    });
+    return window.URL.createObjectURL(response.data);
+  },
+
   downloadSubtitle: async (jobId: string, fileId: string, filename: string): Promise<void> => {
     const response = await apiClient.get<Blob>(`/jobs/${jobId}/download/${fileId}`, {
       responseType: 'blob',

@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Captions, LayoutDashboard, LogOut, Upload } from 'lucide-react';
+import { Captions, LayoutDashboard, LogOut, Settings, Upload } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div>
               <span className="text-base font-semibold tracking-tight">VoxBridge</span>
               <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                Phase 3
+                Phase 5
               </span>
             </div>
           </Link>
@@ -41,6 +41,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link to="/upload" className={navLinkClass('/upload')}>
               <Upload className="h-4 w-4" />
               <span className="hidden sm:inline">New Upload</span>
+            </Link>
+            <Link to="/settings" className={navLinkClass('/settings')}>
+              <Settings className="h-4 w-4" />
+              <span className="hidden sm:inline">Settings</span>
             </Link>
           </nav>
 

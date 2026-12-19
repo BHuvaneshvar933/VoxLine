@@ -21,8 +21,12 @@ export function UploadPage() {
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [sourceLanguage, setSourceLanguage] = useState('en');
-  const [targetLanguage, setTargetLanguage] = useState('hi');
+  const [sourceLanguage, setSourceLanguage] = useState(
+    () => localStorage.getItem('voxbridge_default_source_lang') ?? 'en'
+  );
+  const [targetLanguage, setTargetLanguage] = useState(
+    () => localStorage.getItem('voxbridge_default_target_lang') ?? 'hi'
+  );
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'creating_job'>('idle');
   const [error, setError] = useState<string | null>(null);

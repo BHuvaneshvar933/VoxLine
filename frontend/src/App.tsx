@@ -7,6 +7,8 @@ import { RegisterPage } from '@/features/auth/RegisterPage';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { UploadPage } from '@/features/upload/UploadPage';
 import { JobDetailPage } from '@/features/jobs/JobDetailPage';
+import { SubtitleEditorPage } from '@/features/editor/SubtitleEditorPage';
+import { ProfilePage } from '@/features/settings/ProfilePage';
 
 const queryClient = new QueryClient();
 
@@ -39,6 +41,22 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <JobDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/jobs/:jobId/editor"
+              element={
+                <ProtectedRoute>
+                  <SubtitleEditorPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
                 </ProtectedRoute>
               }
             />

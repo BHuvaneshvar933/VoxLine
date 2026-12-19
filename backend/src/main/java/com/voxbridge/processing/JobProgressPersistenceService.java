@@ -11,8 +11,10 @@ import com.voxbridge.job.StageName;
 import com.voxbridge.job.StageStatus;
 import com.voxbridge.messaging.OutboxService;
 import com.voxbridge.messaging.PipelineEvent;
+import com.voxbridge.notification.JobProgressUpdatedEvent;
 import com.voxbridge.video.VideoFile;
 import com.voxbridge.video.VideoFileRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,19 +29,22 @@ public class JobProgressPersistenceService {
     private final JobEventRepository eventRepository;
     private final VideoFileRepository videoFileRepository;
     private final OutboxService outboxService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public JobProgressPersistenceService(
             ProcessingJobRepository jobRepository,
             JobStageRepository stageRepository,
             JobEventRepository eventRepository,
             VideoFileRepository videoFileRepository,
-            OutboxService outboxService
+            OutboxService outboxService,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.jobRepository = jobRepository;
         this.stageRepository = stageRepository;
         this.eventRepository = eventRepository;
         this.videoFileRepository = videoFileRepository;
         this.outboxService = outboxService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -52,6 +57,7 @@ public class JobProgressPersistenceService {
             job.setStatus(JobStatus.PROCESSING);
             jobRepository.save(job);
             eventRepository.save(new JobEvent(jobId, "PIPELINE_STARTED", "Processing pipeline started"));
+            eventPublisher.publishEvent(new JobProgressUpdatedEvent(jobId));
         }
     }
 
@@ -80,6 +86,7 @@ public class JobProgressPersistenceService {
         stageRepository.save(stage);
 
         eventRepository.save(new JobEvent(jobId, stageName.name() + "_STARTED", message));
+        eventPublisher.publishEvent(new JobProgressUpdatedEvent(jobId));
     }
 
     @Transactional
@@ -94,6 +101,7 @@ public class JobProgressPersistenceService {
         jobRepository.save(job);
 
         eventRepository.save(new JobEvent(jobId, stageName.name() + "_COMPLETED", message));
+        eventPublisher.publishEvent(new JobProgressUpdatedEvent(jobId));
     }
 
     @Transactional
@@ -157,6 +165,7 @@ public class JobProgressPersistenceService {
         });
 
         eventRepository.save(new JobEvent(jobId, "JOB_FAILED", stageName.name() + ": " + safeMessage));
+        eventPublisher.publishEvent(new JobProgressUpdatedEvent(jobId));
     }
 
     @Transactional
@@ -170,6 +179,7 @@ public class JobProgressPersistenceService {
             job.setProgress(100);
             jobRepository.save(job);
             eventRepository.save(new JobEvent(jobId, "JOB_COMPLETED", "Subtitles generated and ready for download"));
+            eventPublisher.publishEvent(new JobProgressUpdatedEvent(jobId));
         }
     }
 

@@ -8,12 +8,14 @@ import com.voxbridge.common.ResourceNotFoundException;
 import com.voxbridge.messaging.KafkaTopics;
 import com.voxbridge.messaging.OutboxService;
 import com.voxbridge.messaging.PipelineEvent;
+import com.voxbridge.notification.JobProgressUpdatedEvent;
 import com.voxbridge.processing.PipelineConfig;
 import com.voxbridge.processing.PipelineOrchestrator;
 import com.voxbridge.video.VideoFile;
 import com.voxbridge.video.VideoFileRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -40,6 +42,7 @@ public class JobService {
     private final PipelineConfig.PipelineProperties pipelineProperties;
     private final OutboxService outboxService;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public JobService(
             ProcessingJobRepository jobRepository,
@@ -49,7 +52,8 @@ public class JobService {
             PipelineOrchestrator pipelineOrchestrator,
             PipelineConfig.PipelineProperties pipelineProperties,
             OutboxService outboxService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.jobRepository = jobRepository;
         this.stageRepository = stageRepository;
@@ -59,6 +63,7 @@ public class JobService {
         this.pipelineProperties = pipelineProperties;
         this.outboxService = outboxService;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -215,6 +220,7 @@ public class JobService {
                 "JOB_RETRY_REQUESTED",
                 "Job queued for retry from stage " + resumeStage.name()
         ));
+        eventPublisher.publishEvent(new JobProgressUpdatedEvent(job.getId()));
         log.info("Retrying processing jobId={} userId={} resumeStage={}", jobId, userId, resumeStage);
 
         dispatchInitialStage(job, resumeStage);
@@ -242,6 +248,7 @@ public class JobService {
         stageRepository.saveAll(stages);
 
         eventRepository.save(new JobEvent(job.getId(), "JOB_CANCELLED", "Job cancelled by user"));
+        eventPublisher.publishEvent(new JobProgressUpdatedEvent(job.getId()));
         log.info("Cancelled processing jobId={} userId={}", jobId, userId);
 
         VideoFile video = videoFileRepository.findById(job.getVideoId()).orElse(null);
