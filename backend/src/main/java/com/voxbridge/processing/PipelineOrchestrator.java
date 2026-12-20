@@ -5,6 +5,8 @@ import com.voxbridge.audio.AudioExtractionService;
 import com.voxbridge.job.ProcessingJob;
 import com.voxbridge.job.ProcessingJobRepository;
 import com.voxbridge.job.StageName;
+import com.voxbridge.rendering.RenderMode;
+import com.voxbridge.rendering.VideoRenderingService;
 import com.voxbridge.storage.StorageService;
 import com.voxbridge.subtitle.SubtitleFile;
 import com.voxbridge.subtitle.SubtitleService;
@@ -33,6 +35,7 @@ public class PipelineOrchestrator {
     private final TranscriptionService transcriptionService;
     private final TranslationService translationService;
     private final SubtitleService subtitleService;
+    private final VideoRenderingService videoRenderingService;
     private final StorageService storageService;
 
     public PipelineOrchestrator(
@@ -43,6 +46,7 @@ public class PipelineOrchestrator {
             TranscriptionService transcriptionService,
             TranslationService translationService,
             SubtitleService subtitleService,
+            VideoRenderingService videoRenderingService,
             StorageService storageService
     ) {
         this.jobRepository = jobRepository;
@@ -52,6 +56,7 @@ public class PipelineOrchestrator {
         this.transcriptionService = transcriptionService;
         this.translationService = translationService;
         this.subtitleService = subtitleService;
+        this.videoRenderingService = videoRenderingService;
         this.storageService = storageService;
     }
 
@@ -126,10 +131,18 @@ public class PipelineOrchestrator {
             progressService.completeStage(jobId, currentStage, 95,
                     "Generated " + subtitles.size() + " subtitle file(s)");
 
-            // Stage 5: Video Rendering (optional, implemented in Phase 6)
+            // Stage 5: Video Rendering (optional)
             currentStage = StageName.VIDEO_RENDERING;
-            progressService.skipStage(jobId, currentStage, 100,
-                    "Video rendering skipped (subtitle-only export)");
+            if (job.getRenderMode() == RenderMode.NONE) {
+                progressService.skipStage(jobId, currentStage, 100,
+                        "Video rendering skipped (subtitle-only export)");
+            } else {
+                progressService.startStage(jobId, currentStage,
+                        "Rendering video with " + job.getRenderMode() + " subtitles");
+                videoRenderingService.renderForJob(jobId, job.getRenderMode());
+                progressService.completeStage(jobId, currentStage, 100,
+                        "Rendered video with " + job.getRenderMode() + " subtitles");
+            }
             progressService.completeJob(jobId);
             storageService.deletePrefix(String.format("jobs/%s/audio/", jobId));
             log.info("Pipeline completed successfully for jobId={}", jobId);

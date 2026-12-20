@@ -9,6 +9,8 @@ export type StageName =
 
 export type StageStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | 'SKIPPED' | 'CANCELLED';
 
+export type RenderMode = 'NONE' | 'SOFT' | 'HARD';
+
 export interface VideoUploadResponse {
   id: string;
   originalFilename: string;
@@ -47,6 +49,7 @@ export interface JobResponse {
   targetLanguage: string;
   status: JobStatus;
   progress: number;
+  renderMode?: RenderMode;
   createdAt: string;
   updatedAt: string;
   stages: JobStageResponse[];
@@ -67,6 +70,15 @@ export interface CreateJobPayload {
   sourceLanguage: string;
   targetLanguage: string;
   glossary?: Record<string, string>;
+  renderMode?: RenderMode;
+}
+
+export interface RenderedVideoResponse {
+  id: string;
+  renderMode: RenderMode;
+  filename: string;
+  size: number;
+  createdAt: string;
 }
 
 export interface SubtitleFileResponse {

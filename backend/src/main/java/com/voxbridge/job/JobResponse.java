@@ -1,5 +1,6 @@
 package com.voxbridge.job;
 
+import com.voxbridge.rendering.RenderMode;
 import com.voxbridge.video.VideoFile;
 
 import java.time.Instant;
@@ -17,6 +18,7 @@ public record JobResponse(
         String targetLanguage,
         JobStatus status,
         int progress,
+        RenderMode renderMode,
         Instant createdAt,
         Instant updatedAt,
         List<JobStageResponse> stages
@@ -33,6 +35,7 @@ public record JobResponse(
                 job.getTargetLanguage(),
                 job.getStatus(),
                 job.getProgress(),
+                job.getRenderMode(),
                 job.getCreatedAt(),
                 job.getUpdatedAt(),
                 stages

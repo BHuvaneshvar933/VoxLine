@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div>
               <span className="text-base font-semibold tracking-tight">VoxBridge</span>
               <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                Phase 5
+                Phase 6
               </span>
             </div>
           </Link>

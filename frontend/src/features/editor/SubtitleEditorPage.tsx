@@ -18,6 +18,9 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { jobsApi } from '@/api/jobs';
 import type { TranslatedSegmentResponse } from '@/types/jobs';
 
+const EMPTY_SEGMENTS: TranslatedSegmentResponse[] = [];
+const EMPTY_SUBTITLES: { id: string; format: 'SRT' | 'VTT'; filename: string; createdAt: string }[] = [];
+
 function formatTimestamp(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = (seconds % 60).toFixed(2).padStart(5, '0');
@@ -41,13 +44,13 @@ export function SubtitleEditorPage() {
     enabled: Boolean(jobId),
   });
 
-  const { data: segments = [], isLoading } = useQuery({
+  const { data: segments = EMPTY_SEGMENTS, isLoading } = useQuery({
     queryKey: ['job-translation', jobId],
     queryFn: () => jobsApi.getTranslation(jobId!),
     enabled: Boolean(jobId),
   });
 
-  const { data: subtitles = [] } = useQuery({
+  const { data: subtitles = EMPTY_SUBTITLES } = useQuery({
     queryKey: ['job-subtitles', jobId],
     queryFn: () => jobsApi.listSubtitles(jobId!),
     enabled: Boolean(jobId),
@@ -62,7 +65,7 @@ export function SubtitleEditorPage() {
       .fetchVideoBlobUrl(jobId)
       .then((url) => {
         if (!active) {
-          window.URL.revokeObjectURL(url);
+          window.URL.revokeObjectURL?.(url);
           return;
         }
         revokedUrl = url;
@@ -75,12 +78,13 @@ export function SubtitleEditorPage() {
     return () => {
       active = false;
       if (revokedUrl) {
-        window.URL.revokeObjectURL(revokedUrl);
+        window.URL.revokeObjectURL?.(revokedUrl);
       }
     };
   }, [jobId]);
 
   useEffect(() => {
+    if (segments.length === 0) return;
     const initial: Record<string, string> = {};
     for (const seg of segments) {
       initial[seg.transcriptSegmentId] = seg.translatedText;

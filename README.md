@@ -54,6 +54,6 @@ npm run build
 - [x] **Phase 3:** FFmpeg audio extraction, Groq Whisper & LLM translation, deterministic Java SRT/VTT engine
 - [x] **Phase 4:** Kafka event pipeline, Transactional Outbox, idempotency, retries & DLTs
 - [x] **Phase 5:** Live SSE updates & interactive subtitle editor
-- [ ] **Phase 6:** FFmpeg soft/hard subtitle video rendering
+- [x] **Phase 6:** FFmpeg soft/hard subtitle video rendering
 - [ ] **Phase 7:** Failure-recovery tests, structured MDC logging & metrics
 - [ ] **Phase 8:** Production Dockerfiles & OCI Object Storage cutover

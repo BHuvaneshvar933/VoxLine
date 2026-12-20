@@ -1,5 +1,6 @@
 package com.voxbridge.job;
 
+import com.voxbridge.rendering.RenderMode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -40,6 +41,10 @@ public class ProcessingJob {
 
     @Column(name = "glossary_json", columnDefinition = "TEXT")
     private String glossaryJson;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "render_mode", nullable = false, length = 16)
+    private RenderMode renderMode = RenderMode.NONE;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -135,6 +140,14 @@ public class ProcessingJob {
 
     public void setGlossaryJson(String glossaryJson) {
         this.glossaryJson = glossaryJson;
+    }
+
+    public RenderMode getRenderMode() {
+        return renderMode != null ? renderMode : RenderMode.NONE;
+    }
+
+    public void setRenderMode(RenderMode renderMode) {
+        this.renderMode = renderMode != null ? renderMode : RenderMode.NONE;
     }
 
     public Instant getCreatedAt() {

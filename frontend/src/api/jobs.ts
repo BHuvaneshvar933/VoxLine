@@ -3,6 +3,8 @@ import type {
   CreateJobPayload,
   JobProgressResponse,
   JobResponse,
+  RenderMode,
+  RenderedVideoResponse,
   SubtitleFileResponse,
   TranslatedSegmentResponse,
 } from '@/types/jobs';
@@ -74,6 +76,29 @@ export const jobsApi = {
 
   downloadSubtitle: async (jobId: string, fileId: string, filename: string): Promise<void> => {
     const response = await apiClient.get<Blob>(`/jobs/${jobId}/download/${fileId}`, {
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(response.data);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.URL.revokeObjectURL(url);
+  },
+
+  startRender: async (jobId: string, mode: RenderMode): Promise<void> => {
+    await apiClient.post(`/jobs/${jobId}/render`, { mode });
+  },
+
+  listRenderedVideos: async (jobId: string): Promise<RenderedVideoResponse[]> => {
+    const { data } = await apiClient.get<RenderedVideoResponse[]>(`/jobs/${jobId}/rendered`);
+    return data;
+  },
+
+  downloadRenderedVideo: async (jobId: string, renderId: string, filename: string): Promise<void> => {
+    const response = await apiClient.get<Blob>(`/jobs/${jobId}/rendered/${renderId}/download`, {
       responseType: 'blob',
     });
     const url = window.URL.createObjectURL(response.data);

@@ -8,6 +8,8 @@ import com.voxbridge.job.ProcessingJobRepository;
 import com.voxbridge.job.StageName;
 import com.voxbridge.messaging.KafkaTopics;
 import com.voxbridge.messaging.PipelineEvent;
+import com.voxbridge.rendering.RenderMode;
+import com.voxbridge.rendering.VideoRenderingService;
 import com.voxbridge.storage.StorageService;
 import com.voxbridge.subtitle.SubtitleFile;
 import com.voxbridge.subtitle.SubtitleService;
@@ -41,6 +43,7 @@ public class PipelineStageHandlers {
     private final TranscriptionService transcriptionService;
     private final TranslationService translationService;
     private final SubtitleService subtitleService;
+    private final VideoRenderingService videoRenderingService;
     private final StorageService storageService;
 
     public PipelineStageHandlers(
@@ -52,6 +55,7 @@ public class PipelineStageHandlers {
             TranscriptionService transcriptionService,
             TranslationService translationService,
             SubtitleService subtitleService,
+            VideoRenderingService videoRenderingService,
             StorageService storageService
     ) {
         this.jobRepository = jobRepository;
@@ -62,6 +66,7 @@ public class PipelineStageHandlers {
         this.transcriptionService = transcriptionService;
         this.translationService = translationService;
         this.subtitleService = subtitleService;
+        this.videoRenderingService = videoRenderingService;
         this.storageService = storageService;
     }
 
@@ -189,11 +194,26 @@ public class PipelineStageHandlers {
         }
 
         ProcessingJob job = jobRepository.findById(jobId).orElseThrow();
-        progressService.skipStageAndEnqueue(
+        if (job.getRenderMode() == RenderMode.NONE) {
+            progressService.skipStageAndEnqueue(
+                    jobId,
+                    StageName.VIDEO_RENDERING,
+                    100,
+                    "Video rendering skipped (subtitle-only export)",
+                    KafkaTopics.JOB_COMPLETED,
+                    PipelineEvent.jobCompleted(jobId, job.getUserId(), job.getVideoId())
+            );
+            return;
+        }
+
+        progressService.startStage(jobId, StageName.VIDEO_RENDERING,
+                "Rendering video with " + job.getRenderMode() + " subtitles");
+        videoRenderingService.renderForJob(jobId, job.getRenderMode());
+        progressService.completeStageAndEnqueue(
                 jobId,
                 StageName.VIDEO_RENDERING,
                 100,
-                "Video rendering skipped (subtitle-only export)",
+                "Rendered video with " + job.getRenderMode() + " subtitles",
                 KafkaTopics.JOB_COMPLETED,
                 PipelineEvent.jobCompleted(jobId, job.getUserId(), job.getVideoId())
         );

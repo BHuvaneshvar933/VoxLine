@@ -92,6 +92,9 @@ public class JobService {
         if (request.glossary() != null && !request.glossary().isEmpty()) {
             job.setGlossaryJson(serializeGlossary(request.glossary()));
         }
+        if (request.renderMode() != null) {
+            job.setRenderMode(request.renderMode());
+        }
         job = jobRepository.save(job);
 
         UUID jobId = job.getId();

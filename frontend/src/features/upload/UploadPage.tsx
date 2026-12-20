@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { formatBytes } from '@/components/StatusBadge';
 import { videosApi } from '@/api/videos';
 import { jobsApi } from '@/api/jobs';
-import { LANGUAGE_OPTIONS } from '@/types/jobs';
+import { LANGUAGE_OPTIONS, type RenderMode } from '@/types/jobs';
 import type { ApiErrorPayload } from '@/types/auth';
 
 const ALLOWED_EXTENSIONS = new Set(['mp4', 'mov', 'mkv']);
@@ -27,6 +27,7 @@ export function UploadPage() {
   const [targetLanguage, setTargetLanguage] = useState(
     () => localStorage.getItem('voxbridge_default_target_lang') ?? 'hi'
   );
+  const [renderMode, setRenderMode] = useState<RenderMode>('NONE');
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'creating_job'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +78,7 @@ export function UploadPage() {
         videoId: video.id,
         sourceLanguage,
         targetLanguage,
+        renderMode,
       });
 
       await queryClient.invalidateQueries({ queryKey: ['jobs'] });
@@ -235,6 +237,23 @@ export function UploadPage() {
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div className="mt-4 space-y-1.5">
+              <label htmlFor="renderMode" className="block text-sm font-medium text-slate-300">
+                Video Export Option
+              </label>
+              <select
+                id="renderMode"
+                value={renderMode}
+                disabled={busy}
+                onChange={(e) => setRenderMode(e.target.value as RenderMode)}
+                className="w-full rounded-lg border border-border bg-slate-950/70 px-3.5 py-2.5 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              >
+                <option value="NONE">Subtitles only (.SRT &amp; .VTT — fastest)</option>
+                <option value="SOFT">Render MP4 with switchable soft subtitles</option>
+                <option value="HARD">Render MP4 with permanently burned-in subtitles</option>
+              </select>
             </div>
           </Card>
 

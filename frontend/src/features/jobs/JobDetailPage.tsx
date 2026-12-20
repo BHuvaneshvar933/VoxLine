@@ -9,6 +9,7 @@ import {
   Download,
   Edit3,
   FileText,
+  Film,
   Layers,
   Radio,
   RotateCcw,
@@ -19,6 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { formatBytes, StatusBadge } from '@/components/StatusBadge';
 import { jobsApi } from '@/api/jobs';
 import { useJobEventsStream } from '@/hooks/useJobEventsStream';
+import type { RenderMode } from '@/types/jobs';
 
 function formatTime(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -58,6 +60,26 @@ export function JobDetailPage() {
     queryKey: ['job-translation', jobId],
     queryFn: () => jobsApi.getTranslation(jobId!),
     enabled: Boolean(jobId) && isCompleted,
+  });
+
+  const renderingInProgress = (progress?.stages ?? job?.stages ?? []).some(
+    (s) => s.stageName === 'VIDEO_RENDERING' && s.status === 'IN_PROGRESS'
+  );
+
+  const { data: renderedVideos = [] } = useQuery({
+    queryKey: ['job-rendered', jobId],
+    queryFn: () => jobsApi.listRenderedVideos(jobId!),
+    enabled: Boolean(jobId) && isCompleted,
+    refetchInterval: renderingInProgress ? 2000 : false,
+  });
+
+  const renderMutation = useMutation({
+    mutationFn: (mode: RenderMode) => jobsApi.startRender(jobId!, mode),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['job', jobId] });
+      queryClient.invalidateQueries({ queryKey: ['job-progress', jobId] });
+      queryClient.invalidateQueries({ queryKey: ['job-rendered', jobId] });
+    },
   });
 
   const cancelMutation = useMutation({
@@ -217,6 +239,57 @@ export function JobDetailPage() {
                 ))}
               </div>
             </div>
+          </Card>
+        )}
+
+        {isCompleted && (
+          <Card>
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                  <Film className="h-4 w-4 text-primary" />
+                  Export Video with Embedded Subtitles
+                </h2>
+                <p className="mt-1 text-xs text-slate-400">
+                  Create a new MP4 with switchable soft subtitles or permanently burned-in hard subtitles.
+                  Your original video stays untouched.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={renderMutation.isPending || renderingInProgress}
+                  onClick={() => renderMutation.mutate('SOFT')}
+                >
+                  Render Soft Subtitles
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={renderMutation.isPending || renderingInProgress}
+                  onClick={() => renderMutation.mutate('HARD')}
+                >
+                  Burn-in Hard Subtitles
+                </Button>
+              </div>
+            </div>
+
+            {renderedVideos.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                {renderedVideos.map((rv) => (
+                  <Button
+                    key={rv.id}
+                    variant="primary"
+                    className="gap-2"
+                    onClick={() =>
+                      jobsApi.downloadRenderedVideo(job.id, rv.id, rv.filename)
+                    }
+                  >
+                    <Download className="h-4 w-4" />
+                    Download {rv.renderMode} MP4 ({formatBytes(rv.size)})
+                  </Button>
+                ))}
+              </div>
+            )}
           </Card>
         )}
 

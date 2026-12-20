@@ -169,6 +169,23 @@ public class JobProgressPersistenceService {
     }
 
     @Transactional
+    public void failStageOnly(UUID jobId, StageName stageName, String errorMessage) {
+        String safeMessage = errorMessage != null && !errorMessage.isBlank()
+                ? (errorMessage.length() > 1000 ? errorMessage.substring(0, 1000) : errorMessage)
+                : "Stage failed with unknown error";
+
+        stageRepository.findByJobIdAndStageName(jobId, stageName).ifPresent(stage -> {
+            stage.setStatus(StageStatus.FAILED);
+            stage.setCompletedAt(Instant.now());
+            stage.setErrorMessage(safeMessage);
+            stageRepository.save(stage);
+        });
+
+        eventRepository.save(new JobEvent(jobId, stageName.name() + "_FAILED", safeMessage));
+        eventPublisher.publishEvent(new JobProgressUpdatedEvent(jobId));
+    }
+
+    @Transactional
     public void completeJob(UUID jobId) {
         ProcessingJob job = jobRepository.findById(jobId).orElseThrow();
         if (job.getStatus() == JobStatus.CANCELLED) {

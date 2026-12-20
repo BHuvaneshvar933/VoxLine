@@ -36,6 +36,7 @@ describe('JobDetailPage', () => {
       { id: 'f1', format: 'SRT', filename: 'subtitles.srt', createdAt: '2026-12-18T10:01:00Z' },
       { id: 'f2', format: 'VTT', filename: 'subtitles.vtt', createdAt: '2026-12-18T10:01:00Z' },
     ]);
+    vi.spyOn(jobsApi, 'listRenderedVideos').mockResolvedValue([]);
     vi.spyOn(jobsApi, 'getTranslation').mockResolvedValue([
       {
         transcriptSegmentId: 'seg-1',
