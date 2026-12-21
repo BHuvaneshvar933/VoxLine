@@ -55,5 +55,5 @@ npm run build
 - [x] **Phase 4:** Kafka event pipeline, Transactional Outbox, idempotency, retries & DLTs
 - [x] **Phase 5:** Live SSE updates & interactive subtitle editor
 - [x] **Phase 6:** FFmpeg soft/hard subtitle video rendering
-- [ ] **Phase 7:** Failure-recovery tests, structured MDC logging & metrics
+- [x] **Phase 7:** Failure-recovery tests, structured MDC logging & metrics
 - [ ] **Phase 8:** Production Dockerfiles & OCI Object Storage cutover

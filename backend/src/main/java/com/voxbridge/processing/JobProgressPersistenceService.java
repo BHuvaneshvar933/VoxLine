@@ -30,6 +30,7 @@ public class JobProgressPersistenceService {
     private final VideoFileRepository videoFileRepository;
     private final OutboxService outboxService;
     private final ApplicationEventPublisher eventPublisher;
+    private final StageMetricsService metricsService;
 
     public JobProgressPersistenceService(
             ProcessingJobRepository jobRepository,
@@ -37,7 +38,8 @@ public class JobProgressPersistenceService {
             JobEventRepository eventRepository,
             VideoFileRepository videoFileRepository,
             OutboxService outboxService,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            StageMetricsService metricsService
     ) {
         this.jobRepository = jobRepository;
         this.stageRepository = stageRepository;
@@ -45,6 +47,7 @@ public class JobProgressPersistenceService {
         this.videoFileRepository = videoFileRepository;
         this.outboxService = outboxService;
         this.eventPublisher = eventPublisher;
+        this.metricsService = metricsService;
     }
 
     @Transactional
@@ -92,9 +95,14 @@ public class JobProgressPersistenceService {
     @Transactional
     public void completeStage(UUID jobId, StageName stageName, int progress, String message) {
         JobStage stage = stageRepository.findByJobIdAndStageName(jobId, stageName).orElseThrow();
+        Instant now = Instant.now();
         stage.setStatus(StageStatus.COMPLETED);
-        stage.setCompletedAt(Instant.now());
+        stage.setCompletedAt(now);
         stageRepository.save(stage);
+
+        if (stage.getStartedAt() != null) {
+            metricsService.recordStageDuration(stageName, "success", java.time.Duration.between(stage.getStartedAt(), now));
+        }
 
         ProcessingJob job = jobRepository.findById(jobId).orElseThrow();
         job.setProgress(progress);
@@ -146,25 +154,35 @@ public class JobProgressPersistenceService {
 
     @Transactional
     public void failStage(UUID jobId, StageName stageName, String errorMessage) {
+        failStage(jobId, stageName, errorMessage, ErrorCategory.INTERNAL);
+    }
+
+    @Transactional
+    public void failStage(UUID jobId, StageName stageName, String errorMessage, ErrorCategory category) {
         String safeMessage = errorMessage != null && !errorMessage.isBlank()
                 ? (errorMessage.length() > 1000 ? errorMessage.substring(0, 1000) : errorMessage)
                 : "Stage failed with unknown error";
 
+        Instant now = Instant.now();
         stageRepository.findByJobIdAndStageName(jobId, stageName).ifPresent(stage -> {
             stage.setStatus(StageStatus.FAILED);
-            stage.setCompletedAt(Instant.now());
-            stage.setErrorMessage(safeMessage);
+            stage.setCompletedAt(now);
+            stage.setErrorMessage("[" + category.name() + "] " + safeMessage);
             stageRepository.save(stage);
+            if (stage.getStartedAt() != null) {
+                metricsService.recordStageDuration(stageName, "failure", java.time.Duration.between(stage.getStartedAt(), now));
+            }
         });
 
         jobRepository.findById(jobId).ifPresent(job -> {
             if (job.getStatus() != JobStatus.CANCELLED && job.getStatus() != JobStatus.COMPLETED) {
                 job.setStatus(JobStatus.FAILED);
                 jobRepository.save(job);
+                metricsService.incrementJobFailed(category);
             }
         });
 
-        eventRepository.save(new JobEvent(jobId, "JOB_FAILED", stageName.name() + ": " + safeMessage));
+        eventRepository.save(new JobEvent(jobId, "JOB_FAILED", stageName.name() + " [" + category.name() + "]: " + safeMessage));
         eventPublisher.publishEvent(new JobProgressUpdatedEvent(jobId));
     }
 
@@ -195,6 +213,7 @@ public class JobProgressPersistenceService {
             job.setStatus(JobStatus.COMPLETED);
             job.setProgress(100);
             jobRepository.save(job);
+            metricsService.incrementJobCompleted();
             eventRepository.save(new JobEvent(jobId, "JOB_COMPLETED", "Subtitles generated and ready for download"));
             eventPublisher.publishEvent(new JobProgressUpdatedEvent(jobId));
         }

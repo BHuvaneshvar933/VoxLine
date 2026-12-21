@@ -147,8 +147,10 @@ public class PipelineOrchestrator {
             storageService.deletePrefix(String.format("jobs/%s/audio/", jobId));
             log.info("Pipeline completed successfully for jobId={}", jobId);
         } catch (Exception ex) {
-            log.error("Pipeline failed at stage={} for jobId={}: {}", currentStage, jobId, ex.getMessage(), ex);
-            progressService.failStage(jobId, currentStage, ex.getMessage());
+            ErrorCategory category = ErrorCategory.classify(ex);
+            log.error("Pipeline failed at stage={} category={} for jobId={}: {}",
+                    currentStage, category, jobId, ex.getMessage(), ex);
+            progressService.failStage(jobId, currentStage, ex.getMessage(), category);
         } finally {
             if (audioResult != null) {
                 audioResult.cleanupTempDir();

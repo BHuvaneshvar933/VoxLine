@@ -3,6 +3,10 @@ package com.voxbridge.auth;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voxbridge.common.ApiError;
 import com.voxbridge.common.CorsProperties;
+import com.voxbridge.common.MdcCorrelationFilter;
+import com.voxbridge.common.RateLimitFilter;
+import com.voxbridge.common.RateLimitProperties;
+import com.voxbridge.common.RateLimitService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,15 +35,21 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final CorsProperties corsProperties;
+    private final RateLimitProperties rateLimitProperties;
+    private final RateLimitService rateLimitService;
     private final ObjectMapper objectMapper;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
             CorsProperties corsProperties,
+            RateLimitProperties rateLimitProperties,
+            RateLimitService rateLimitService,
             ObjectMapper objectMapper
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.corsProperties = corsProperties;
+        this.rateLimitProperties = rateLimitProperties;
+        this.rateLimitService = rateLimitService;
         this.objectMapper = objectMapper;
     }
 
@@ -56,6 +66,11 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new MdcCorrelationFilter(), JwtAuthenticationFilter.class)
+                .addFilterAfter(
+                        new RateLimitFilter(rateLimitProperties, rateLimitService, objectMapper),
+                        MdcCorrelationFilter.class
+                )
                 .build();
     }
 

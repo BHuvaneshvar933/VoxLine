@@ -47,7 +47,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
 
 springdoc:
   swagger-ui:
@@ -99,6 +99,11 @@ voxbridge:
   pipeline:
     auto-start-on-job-create: ${PIPELINE_AUTO_START:true}
     mode: ${PIPELINE_MODE:kafka}
+    recover-on-startup: ${PIPELINE_RECOVER_ON_STARTUP:true}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    upload-requests-per-minute: ${RATE_LIMIT_UPLOAD_PER_MIN:10}
+    job-create-requests-per-minute: ${RATE_LIMIT_JOB_CREATE_PER_MIN:20}
   kafka:
     enabled: ${KAFKA_ENABLED:true}
     partitions: ${KAFKA_TOPIC_PARTITIONS:3}

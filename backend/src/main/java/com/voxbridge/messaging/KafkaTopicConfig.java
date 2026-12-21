@@ -3,6 +3,7 @@ package com.voxbridge.messaging;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.voxbridge.common.ExternalProviderException;
 import com.voxbridge.job.StageName;
+import com.voxbridge.processing.ErrorCategory;
 import com.voxbridge.processing.JobProgressPersistenceService;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -106,7 +107,8 @@ public class KafkaTopicConfig {
                 try {
                     PipelineEvent event = objectMapper.readValue(payload, PipelineEvent.class);
                     StageName failedStage = mapTopicToStage(record.topic());
-                    progressService.failStage(event.jobId(), failedStage, root.getMessage());
+                    ErrorCategory category = ErrorCategory.classify(root);
+                    progressService.failStage(event.jobId(), failedStage, root.getMessage(), category);
                     PipelineEvent failureEvent = PipelineEvent.jobFailed(
                             event.jobId(),
                             event.userId(),

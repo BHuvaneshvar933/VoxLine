@@ -11,4 +11,6 @@ public interface ProcessingJobRepository extends JpaRepository<ProcessingJob, UU
     Optional<ProcessingJob> findByIdAndUserId(UUID id, UUID userId);
 
     List<ProcessingJob> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
+
+    List<ProcessingJob> findAllByStatus(JobStatus status);
 }

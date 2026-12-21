@@ -26,5 +26,10 @@ voxbridge:
   pipeline:
     auto-start-on-job-create: false
     mode: in-memory
+    recover-on-startup: false
+  rate-limit:
+    enabled: true
+    upload-requests-per-minute: 100
+    job-create-requests-per-minute: 100
   kafka:
     enabled: false

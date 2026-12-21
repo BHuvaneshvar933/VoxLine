@@ -28,7 +28,8 @@ public class PipelineConfig {
     @ConfigurationProperties(prefix = "voxbridge.pipeline")
     public record PipelineProperties(
             boolean autoStartOnJobCreate,
-            String mode
+            String mode,
+            boolean recoverOnStartup
     ) {
         public boolean isKafkaMode() {
             return "kafka".equalsIgnoreCase(mode);
